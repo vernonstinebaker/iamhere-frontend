@@ -199,51 +199,143 @@ export default function ReportsIsland() {
   ): { primary: string; secondary?: string } | null => {
     if (!details || Object.keys(details).length === 0) return null;
 
-    // Handle login/logout - show username
-    if (
-      (actionType === "login" || actionType === "logout") &&
-      details.username
-    ) {
-      return { primary: String(details.username) };
+    // Handle login/logout - just show the action was performed (admin_username column shows who)
+    if (actionType === "login" || actionType === "logout") {
+      return null; // The admin_username column already shows the user
+    }
+
+    // Handle check_in entity - check-in and check-out actions
+    if (entityType === "check_in") {
+      const username = details.username ? String(details.username) : null;
+      const deskName = details.desk_name ? String(details.desk_name) : null;
+      const deskZone = details.desk_zone ? String(details.desk_zone) : null;
+      const forced = details.forced === true;
+      const durationSec = details.duration_seconds as number | undefined;
+
+      if (actionType === "create") {
+        // Check-in
+        const parts: string[] = [];
+        if (username) parts.push(username);
+        if (deskName) parts.push(`checked in to ${deskName}`);
+        if (deskZone) parts.push(`(${deskZone})`);
+        return parts.length > 0 ? { primary: parts.join(" ") } : null;
+      } else if (actionType === "update") {
+        // Check-out
+        const parts: string[] = [];
+        if (username) parts.push(username);
+        if (deskName) parts.push(`checked out from ${deskName}`);
+        if (forced) parts.push("[forced]");
+        let secondary: string | undefined;
+        if (durationSec !== undefined) {
+          const hours = Math.floor(durationSec / 3600);
+          const minutes = Math.floor((durationSec % 3600) / 60);
+          secondary = hours > 0
+            ? `Duration: ${hours}h ${minutes}m`
+            : `Duration: ${minutes}m`;
+        }
+        return parts.length > 0
+          ? { primary: parts.join(" "), secondary }
+          : null;
+      }
     }
 
     // Handle user actions
     if (entityType === "user") {
-      if (details.username) {
-        const role = details.role ? ` (${details.role})` : "";
-        return { primary: String(details.username) + role };
+      const username = details.username ? String(details.username) : null;
+      const role = details.role ? String(details.role) : null;
+      const softDelete = details.soft_delete === true;
+      const changes = details.changes as
+        | Array<{ field: string; old: unknown; new: unknown }>
+        | undefined;
+
+      if (actionType === "create" && username) {
+        return {
+          primary: `Created user "${username}"`,
+          secondary: role ? `Role: ${role}` : undefined,
+        };
+      } else if (actionType === "delete" && username) {
+        return {
+          primary: `Deleted user "${username}"`,
+          secondary: softDelete ? "(soft delete)" : undefined,
+        };
+      } else if (
+        actionType === "update" && username && changes && changes.length > 0
+      ) {
+        const changeDescriptions = changes.map((c) =>
+          `${c.field}: ${c.old} → ${c.new}`
+        ).join(", ");
+        return {
+          primary: `Updated user "${username}"`,
+          secondary: changeDescriptions,
+        };
       }
     }
 
     // Handle desk actions
     if (entityType === "desk") {
-      if (details.desk_name || details.name) {
-        const name = String(details.desk_name || details.name);
-        const zone = details.zone_name ? ` in ${details.zone_name}` : "";
-        return { primary: name, secondary: zone || undefined };
+      const name = details.name ? String(details.name) : null;
+      const zone = details.zone ? String(details.zone) : null;
+      const softDelete = details.soft_delete === true;
+      const changes = details.changes as
+        | Array<{ field: string; old: unknown; new: unknown }>
+        | undefined;
+
+      if (actionType === "create" && name) {
+        return {
+          primary: `Created desk "${name}"`,
+          secondary: zone ? `Zone: ${zone}` : undefined,
+        };
+      } else if (actionType === "delete" && name) {
+        return {
+          primary: `Deleted desk "${name}"`,
+          secondary: softDelete ? "(soft delete)" : undefined,
+        };
+      } else if (
+        actionType === "update" && name && changes && changes.length > 0
+      ) {
+        const changeDescriptions = changes.map((c) =>
+          `${c.field}: ${c.old} → ${c.new}`
+        ).join(", ");
+        return {
+          primary: `Updated desk "${name}"`,
+          secondary: changeDescriptions,
+        };
       }
     }
 
     // Handle zone actions
     if (entityType === "zone") {
-      if (details.zone_name || details.name) {
-        return { primary: String(details.zone_name || details.name) };
-      }
-    }
+      const name = details.name ? String(details.name) : null;
+      const softDelete = details.soft_delete === true;
+      const changes = details.changes as
+        | Array<{ field: string; old: unknown; new: unknown }>
+        | undefined;
 
-    // Handle check_in actions
-    if (entityType === "check_in") {
-      const parts: string[] = [];
-      if (details.username) parts.push(String(details.username));
-      if (details.desk_name) parts.push(`at ${details.desk_name}`);
-      if (parts.length > 0) {
-        return { primary: parts.join(" ") };
+      if (actionType === "create" && name) {
+        return { primary: `Created zone "${name}"` };
+      } else if (actionType === "delete" && name) {
+        return {
+          primary: `Deleted zone "${name}"`,
+          secondary: softDelete ? "(soft delete)" : undefined,
+        };
+      } else if (
+        actionType === "update" && name && changes && changes.length > 0
+      ) {
+        const changeDescriptions = changes.map((c) =>
+          `${c.field}: ${c.old} → ${c.new}`
+        ).join(", ");
+        return {
+          primary: `Updated zone "${name}"`,
+          secondary: changeDescriptions,
+        };
       }
     }
 
     // Fallback: show key-value pairs nicely
     const entries = Object.entries(details)
-      .filter(([_, v]) => v !== null && v !== undefined && v !== "")
+      .filter(([k, v]) =>
+        v !== null && v !== undefined && v !== "" && k !== "changes"
+      )
       .slice(0, 3); // Limit to 3 entries
 
     if (entries.length === 0) return null;

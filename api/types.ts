@@ -57,7 +57,7 @@ export interface AuditLog {
   admin_user_id: string | null;
   admin_username: string | null;
   action_type: "create" | "update" | "delete" | "login" | "logout";
-  entity_type: "user" | "desk" | "check_in" | "role";
+  entity_type: "user" | "desk" | "check_in" | "zone";
   entity_id: string | null;
   details: Record<string, unknown> | null;
   ip_address: string | null;

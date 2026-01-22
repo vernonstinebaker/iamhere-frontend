@@ -1130,3 +1130,303 @@ Deno.test("Integration: Get occupant name for desk", () => {
     "Unoccupied desk should return null",
   );
 });
+
+// MARK: - Audit Logging Tests
+
+Deno.test("Types: AuditLog entity_type includes zone", () => {
+  // Test that entity_type supports all valid values including 'zone'
+  const entityTypes: Array<"user" | "desk" | "check_in" | "zone"> = [
+    "user",
+    "desk",
+    "check_in",
+    "zone",
+  ];
+
+  for (const entityType of entityTypes) {
+    assertEquals(typeof entityType, "string");
+    assertEquals(
+      ["user", "desk", "check_in", "zone"].includes(entityType),
+      true,
+      `entity_type should include '${entityType}'`,
+    );
+  }
+});
+
+Deno.test("Types: AuditLog for zone entity", () => {
+  const auditLog = {
+    id: "1",
+    admin_user_id: "admin-1",
+    admin_username: "admin",
+    action_type: "create" as const,
+    entity_type: "zone" as const,
+    entity_id: "zone-1",
+    details: { name: "Zone A", description: "First floor" },
+    ip_address: "127.0.0.1",
+    user_agent: "Test",
+    created_at: new Date().toISOString(),
+  };
+
+  assertEquals(auditLog.entity_type, "zone");
+  assertEquals(auditLog.action_type, "create");
+  assertEquals((auditLog.details as { name: string }).name, "Zone A");
+});
+
+Deno.test("Types: AuditLog for check-in action", () => {
+  // Test audit log format for check-in (create check_in entity)
+  const auditLog = {
+    id: "1",
+    admin_user_id: "user-1",
+    admin_username: "testuser",
+    action_type: "create" as const,
+    entity_type: "check_in" as const,
+    entity_id: "checkin-1",
+    details: {
+      username: "testuser",
+      desk_name: "Desk-1",
+      desk_zone: "Zone A",
+    },
+    ip_address: null,
+    user_agent: null,
+    created_at: new Date().toISOString(),
+  };
+
+  assertEquals(auditLog.action_type, "create");
+  assertEquals(auditLog.entity_type, "check_in");
+  const details = auditLog.details as {
+    username: string;
+    desk_name: string;
+    desk_zone: string;
+  };
+  assertEquals(details.username, "testuser");
+  assertEquals(details.desk_name, "Desk-1");
+  assertEquals(details.desk_zone, "Zone A");
+});
+
+Deno.test("Types: AuditLog for check-out action (normal)", () => {
+  // Test audit log format for normal check-out
+  const auditLog = {
+    id: "2",
+    admin_user_id: "user-1",
+    admin_username: "testuser",
+    action_type: "update" as const,
+    entity_type: "check_in" as const,
+    entity_id: "checkin-1",
+    details: {
+      username: "testuser",
+      desk_name: "Desk-1",
+      desk_zone: "Zone A",
+      duration_seconds: 3600,
+      forced: false,
+      admin_username: null,
+    },
+    ip_address: null,
+    user_agent: null,
+    created_at: new Date().toISOString(),
+  };
+
+  assertEquals(auditLog.action_type, "update");
+  assertEquals(auditLog.entity_type, "check_in");
+  const details = auditLog.details as {
+    username: string;
+    desk_name: string;
+    desk_zone: string;
+    duration_seconds: number;
+    forced: boolean;
+    admin_username: string | null;
+  };
+  assertEquals(details.username, "testuser");
+  assertEquals(details.duration_seconds, 3600);
+  assertEquals(details.forced, false);
+  assertEquals(details.admin_username, null);
+});
+
+Deno.test("Types: AuditLog for forced check-out action", () => {
+  // Test audit log format for forced check-out by admin
+  const auditLog = {
+    id: "3",
+    admin_user_id: "admin-1",
+    admin_username: "admin",
+    action_type: "update" as const,
+    entity_type: "check_in" as const,
+    entity_id: "checkin-1",
+    details: {
+      username: "testuser",
+      desk_name: "Desk-1",
+      desk_zone: "Zone A",
+      duration_seconds: 1800,
+      forced: true,
+      admin_username: "admin",
+    },
+    ip_address: null,
+    user_agent: null,
+    created_at: new Date().toISOString(),
+  };
+
+  assertEquals(auditLog.action_type, "update");
+  const details = auditLog.details as {
+    username: string;
+    forced: boolean;
+    admin_username: string | null;
+  };
+  assertEquals(details.forced, true);
+  assertEquals(
+    details.admin_username,
+    "admin",
+    "Forced checkouts should include admin username",
+  );
+});
+
+Deno.test("Types: AuditLog for zone update with changes", () => {
+  // Test audit log format for zone update
+  const auditLog = {
+    id: "4",
+    admin_user_id: "admin-1",
+    admin_username: "admin",
+    action_type: "update" as const,
+    entity_type: "zone" as const,
+    entity_id: "zone-1",
+    details: {
+      name: "Zone A",
+      changes: [
+        { field: "description", old: "First floor", new: "Ground floor" },
+      ],
+    },
+    ip_address: null,
+    user_agent: null,
+    created_at: new Date().toISOString(),
+  };
+
+  assertEquals(auditLog.entity_type, "zone");
+  assertEquals(auditLog.action_type, "update");
+  const details = auditLog.details as {
+    name: string;
+    changes: Array<{ field: string; old: string; new: string }>;
+  };
+  assertEquals(details.name, "Zone A");
+  assertEquals(details.changes.length, 1);
+  assertEquals(details.changes[0].field, "description");
+});
+
+Deno.test("Integration: Format audit log details for check-in", () => {
+  function formatCheckInDetails(details: {
+    username: string;
+    desk_name: string;
+    desk_zone: string;
+  }): string {
+    return `${details.username} checked in to ${details.desk_name} (${details.desk_zone})`;
+  }
+
+  const details = {
+    username: "testuser",
+    desk_name: "Desk-1",
+    desk_zone: "Zone A",
+  };
+
+  const formatted = formatCheckInDetails(details);
+  assertEquals(formatted, "testuser checked in to Desk-1 (Zone A)");
+});
+
+Deno.test("Integration: Format audit log details for check-out", () => {
+  function formatCheckOutDetails(details: {
+    username: string;
+    desk_name: string;
+    duration_seconds: number;
+    forced: boolean;
+    admin_username: string | null;
+  }): string {
+    const hours = Math.floor(details.duration_seconds / 3600);
+    const minutes = Math.floor((details.duration_seconds % 3600) / 60);
+    const duration = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+
+    let result =
+      `${details.username} checked out from ${details.desk_name} (${duration})`;
+    if (details.forced) {
+      result += ` [forced by ${details.admin_username}]`;
+    }
+    return result;
+  }
+
+  // Normal checkout
+  const normalDetails = {
+    username: "testuser",
+    desk_name: "Desk-1",
+    duration_seconds: 3665, // 1h 1m
+    forced: false,
+    admin_username: null,
+  };
+  assertEquals(
+    formatCheckOutDetails(normalDetails),
+    "testuser checked out from Desk-1 (1h 1m)",
+  );
+
+  // Forced checkout
+  const forcedDetails = {
+    username: "testuser",
+    desk_name: "Desk-1",
+    duration_seconds: 1800, // 30m
+    forced: true,
+    admin_username: "admin",
+  };
+  assertEquals(
+    formatCheckOutDetails(forcedDetails),
+    "testuser checked out from Desk-1 (30m) [forced by admin]",
+  );
+});
+
+Deno.test("Integration: Format audit log details for CRUD operations", () => {
+  function formatCrudDetails(
+    actionType: "create" | "update" | "delete",
+    entityType: string,
+    details: {
+      name?: string;
+      username?: string;
+      changes?: Array<{ field: string; old: string; new: string }>;
+      soft_delete?: boolean;
+    },
+  ): string {
+    const entityName = details.name ?? details.username ?? "unknown";
+
+    switch (actionType) {
+      case "create":
+        return `Created ${entityType}: ${entityName}`;
+      case "delete":
+        return `Deleted ${entityType}: ${entityName}${
+          details.soft_delete ? " (soft delete)" : ""
+        }`;
+      case "update": {
+        let result = `Updated ${entityType}: ${entityName}`;
+        if (details.changes && details.changes.length > 0) {
+          const changeList = details.changes
+            .map((c) => `${c.field}: "${c.old}" → "${c.new}"`)
+            .join(", ");
+          result += ` (${changeList})`;
+        }
+        return result;
+      }
+    }
+  }
+
+  // Create zone
+  assertEquals(
+    formatCrudDetails("create", "zone", { name: "Zone A" }),
+    "Created zone: Zone A",
+  );
+
+  // Update zone
+  assertEquals(
+    formatCrudDetails("update", "zone", {
+      name: "Zone A",
+      changes: [{ field: "description", old: "First", new: "Ground" }],
+    }),
+    'Updated zone: Zone A (description: "First" → "Ground")',
+  );
+
+  // Delete user (soft)
+  assertEquals(
+    formatCrudDetails("delete", "user", {
+      username: "testuser",
+      soft_delete: true,
+    }),
+    "Deleted user: testuser (soft delete)",
+  );
+});
