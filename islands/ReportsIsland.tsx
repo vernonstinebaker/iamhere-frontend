@@ -663,6 +663,7 @@ export default function ReportsIsland() {
                         <th>Time</th>
                         <th>Action</th>
                         <th>Entity Type</th>
+                        <th>Admin</th>
                         <th>Details</th>
                       </tr>
                     </thead>
@@ -682,6 +683,11 @@ export default function ReportsIsland() {
                           <td>
                             <span style={{ fontWeight: "500" }}>
                               {log.entity_type}
+                            </span>
+                          </td>
+                          <td>
+                            <span class="text-muted">
+                              {log.admin_username || "-"}
                             </span>
                           </td>
                           <td>

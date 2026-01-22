@@ -444,7 +444,7 @@ export const api = {
       }
 
       return await request<AuditLog[]>(
-        `/audit_logs?order=created_at.desc${
+        `/v_audit_logs?order=created_at.desc${
           queryParams.toString() ? `&${queryParams.toString()}` : ""
         }`,
       );

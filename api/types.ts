@@ -55,6 +55,7 @@ export interface CheckInWithDetails extends CheckIn {
 export interface AuditLog {
   id: string;
   admin_user_id: string | null;
+  admin_username: string | null;
   action_type: "create" | "update" | "delete" | "login" | "logout";
   entity_type: "user" | "desk" | "check_in" | "role";
   entity_id: string | null;
