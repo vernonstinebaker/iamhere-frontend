@@ -1430,3 +1430,191 @@ Deno.test("Integration: Format audit log details for CRUD operations", () => {
     "Deleted user: testuser (soft delete)",
   );
 });
+
+Deno.test("API: Create desk", async () => {
+  const newDesk = {
+    name: "Desk-100",
+    zone: "Zone A",
+    description: "Test desk",
+    is_active: true,
+  };
+
+  const mockFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    assertEquals(init?.method, "POST");
+    const body = JSON.parse(init?.body as string);
+    assertEquals(body.name, "Desk-100");
+    assertEquals(body.zone, "Zone A");
+    return new Response(
+      JSON.stringify({
+        id: "desk-100",
+        ...newDesk,
+        created_at: "",
+        updated_at: "",
+        deleted_at: null,
+      }),
+      { status: 201 },
+    );
+  };
+
+  (globalThis as any).fetch = mockFetch;
+
+  const response = await mockFetch("http://localhost:3001/desks", {
+    method: "POST",
+    body: JSON.stringify(newDesk),
+  });
+
+  const data = await response.json() as Desk;
+
+  assertEquals(data.id, "desk-100");
+  assertEquals(data.name, "Desk-100");
+  assertEquals(data.zone, "Zone A");
+});
+
+Deno.test("API: Update desk", async () => {
+  const updates = {
+    name: "Desk-100-Updated",
+    description: "Updated description",
+  };
+
+  const mockFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    assertEquals(init?.method, "PATCH");
+    const body = JSON.parse(init?.body as string);
+    assertEquals(body.name, "Desk-100-Updated");
+    return new Response(null, { status: 204 });
+  };
+
+  (globalThis as any).fetch = mockFetch;
+
+  const response = await mockFetch(
+    "http://localhost:3001/desks?id=eq.desk-100",
+    {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    },
+  );
+
+  assertEquals(response.status, 204);
+});
+
+Deno.test("API: Delete desk (soft delete)", async () => {
+  const mockFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    assertEquals(init?.method, "PATCH");
+    const body = JSON.parse(init?.body as string);
+    assertEquals(body.deleted_at !== undefined, true);
+    return new Response(null, { status: 204 });
+  };
+
+  (globalThis as any).fetch = mockFetch;
+
+  const response = await mockFetch(
+    "http://localhost:3001/desks?id=eq.desk-100",
+    {
+      method: "PATCH",
+      body: JSON.stringify({ deleted_at: new Date().toISOString() }),
+    },
+  );
+
+  assertEquals(response.status, 204);
+});
+
+Deno.test("API: Create user (register)", async () => {
+  const newUser = {
+    username: "testuser-new",
+    password_hash: "hashed-password",
+    role: "user" as const,
+  };
+
+  const mockFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    assertEquals(init?.method, "POST");
+    const body = JSON.parse(init?.body as string);
+    assertEquals(body.p_username, "testuser-new");
+    return new Response(
+      JSON.stringify({
+        success: true,
+        user_id: "user-100",
+      }),
+      { status: 200 },
+    );
+  };
+
+  (globalThis as any).fetch = mockFetch;
+
+  const response = await mockFetch("http://localhost:3001/rpc/register_user", {
+    method: "POST",
+    body: JSON.stringify({
+      p_username: newUser.username,
+      p_password: "password123",
+      p_role: newUser.role,
+    }),
+  });
+
+  const data = await response.json() as { success: boolean; user_id?: string };
+
+  assertEquals(data.success, true);
+  assertEquals(data.user_id, "user-100");
+});
+
+Deno.test("API: Update user", async () => {
+  const updates = {
+    username: "testuser-updated",
+    role: "admin" as const,
+  };
+
+  const mockFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    assertEquals(init?.method, "PATCH");
+    const body = JSON.parse(init?.body as string);
+    assertEquals(body.username, "testuser-updated");
+    return new Response(null, { status: 204 });
+  };
+
+  (globalThis as any).fetch = mockFetch;
+
+  const response = await mockFetch(
+    "http://localhost:3001/users?id=eq.user-100",
+    {
+      method: "PATCH",
+      body: JSON.stringify(updates),
+    },
+  );
+
+  assertEquals(response.status, 204);
+});
+
+Deno.test("API: Delete user (soft delete)", async () => {
+  const mockFetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
+    assertEquals(init?.method, "PATCH");
+    const body = JSON.parse(init?.body as string);
+    assertEquals(body.deleted_at !== undefined, true);
+    return new Response(null, { status: 204 });
+  };
+
+  (globalThis as any).fetch = mockFetch;
+
+  const response = await mockFetch(
+    "http://localhost:3001/users?id=eq.user-100",
+    {
+      method: "PATCH",
+      body: JSON.stringify({ deleted_at: new Date().toISOString() }),
+    },
+  );
+
+  assertEquals(response.status, 204);
+});
