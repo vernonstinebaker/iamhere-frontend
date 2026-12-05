@@ -18,8 +18,6 @@ This web app requires [iamhere-backend](https://github.com/vernonstinebaker/iamh
 
 The SwiftUI client is a sibling project: [iamhere-swiftapp](https://github.com/vernonstinebaker/iamhere-swiftapp).
 
-GitHub links are placeholders until those repositories are published.
-
 
 ## Requirements
 
