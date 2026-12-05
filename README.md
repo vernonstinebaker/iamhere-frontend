@@ -12,6 +12,15 @@ A responsive web interface that provides:
 - Check-in history view
 - Admin panel for managing users, desks, zones, and viewing reports
 
+## Depends on
+
+This web app requires [iamhere-backend](https://github.com/vernonstinebaker/iamhere-backend), a PostgreSQL plus PostgREST stack started with Docker Compose. The API is expected on port 3001 during local development.
+
+The SwiftUI client is a sibling project: [iamhere-swiftapp](https://github.com/vernonstinebaker/iamhere-swiftapp).
+
+GitHub links are placeholders until those repositories are published.
+
+
 ## Requirements
 
 - [Deno](https://deno.land/) 1.40+
@@ -107,6 +116,6 @@ const API_URL = "http://localhost:3001";
 | `deno task build`   | Build for production             |
 | `deno task preview` | Preview production build         |
 
-## License
+## License and support
 
-MIT
+This project is licensed under the MIT License (see LICENSE). The software is provided "as is", without warranty of any kind, including merchantability or fitness for a particular purpose. There is no guarantee of ongoing development, maintenance, or support.
